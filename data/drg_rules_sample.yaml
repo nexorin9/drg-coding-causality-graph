@@ -1,0 +1,241 @@
+# DRG分组规则示例
+# 基于 CHS-DRG 分组规则简化版本，用于演示因果图谱建模
+# 实际生产环境应使用完整的 CHS-DRG 分组方案
+
+version: "1.0"
+description: "CHS-DRG 分组规则示例（简化版）"
+
+rules:
+  # 规则1: 呼吸系统疾病及功能障碍 (MDC E)
+  - mdc_code: "E"
+    mdc_name: "呼吸系统疾病及功能障碍"
+    mdc_attributes:
+      body_system: "呼吸系统"
+    adrg_code: "EJ1"
+    adrg_name: "呼吸系统其他手术"
+    adrg_attributes:
+      surgical: true
+    adrg_to_drg_condition: "has_procedure:31.1"
+    drg_code: "EJ11"
+    drg_name: "呼吸系统其他手术，伴并发症"
+    drg_attributes:
+      weight: 1.5
+    mdc_to_adrg_condition: "has_diagnosis:J*"
+    mdc_to_adrg_priority: 1
+
+  - mdc_code: "E"
+    mdc_name: "呼吸系统疾病及功能障碍"
+    adrg_code: "EJ1"
+    adrg_name: "呼吸系统其他手术"
+    adrg_to_drg_condition: "not_has_procedure:31.1"
+    drg_code: "EJ12"
+    drg_name: "呼吸系统其他手术，不伴并发症"
+    drg_attributes:
+      weight: 1.2
+    mdc_to_adrg_condition: "has_diagnosis:J*"
+    mdc_to_adrg_priority: 1
+
+  # 规则2: 神经系统疾病 (MDC B)
+  - mdc_code: "B"
+    mdc_name: "神经系统疾病及功能障碍"
+    mdc_attributes:
+      body_system: "神经系统"
+    adrg_code: "BJ1"
+    adrg_name: "神经系统其他手术"
+    adrg_attributes:
+      surgical: true
+    adrg_to_drg_condition: "has_procedure:01.1"
+    drg_code: "BJ11"
+    drg_name: "神经系统其他手术，伴并发症"
+    drg_attributes:
+      weight: 2.0
+    mdc_to_adrg_condition: "has_diagnosis:G*"
+    mdc_to_adrg_priority: 1
+
+  # 规则3: 消化系统疾病 (MDC G)
+  - mdc_code: "G"
+    mdc_name: "消化系统疾病及功能障碍"
+    mdc_attributes:
+      body_system: "消化系统"
+    adrg_code: "GJ1"
+    adrg_name: "消化系统其他手术"
+    adrg_attributes:
+      surgical: true
+    adrg_to_drg_condition: "has_procedure:45.1"
+    drg_code: "GJ11"
+    drg_name: "消化系统其他手术，伴并发症"
+    drg_attributes:
+      weight: 1.8
+    mdc_to_adrg_condition: "has_diagnosis:K*"
+    mdc_to_adrg_priority: 1
+
+  - mdc_code: "G"
+    mdc_name: "消化系统疾病及功能障碍"
+    adrg_code: "GJ2"
+    adrg_name: "消化系统诊断伴保守治疗"
+    adrg_attributes:
+      surgical: false
+    adrg_to_drg_condition: "*"
+    drg_code: "GJ21"
+    drg_name: "消化系统诊断伴保守治疗"
+    drg_attributes:
+      weight: 0.8
+    mdc_to_adrg_condition: "has_diagnosis:K*"
+    mdc_to_adrg_priority: 2
+
+  # 规则4: 循环系统疾病 (MDC F)
+  - mdc_code: "F"
+    mdc_name: "循环系统疾病及功能障碍"
+    mdc_attributes:
+      body_system: "循环系统"
+    adrg_code: "FJ1"
+    adrg_name: "心血管系统其他手术"
+    adrg_attributes:
+      surgical: true
+    adrg_to_drg_condition: "has_procedure:36.1"
+    drg_code: "FJ11"
+    drg_name: "心血管系统其他手术，伴冠脉支架植入"
+    drg_attributes:
+      weight: 3.0
+    mdc_to_adrg_condition: "has_diagnosis:I*"
+    mdc_to_adrg_priority: 1
+
+  - mdc_code: "F"
+    mdc_name: "循环系统疾病及功能障碍"
+    adrg_code: "FJ1"
+    adrg_name: "心血管系统其他手术"
+    adrg_to_drg_condition: "has_procedure:36.0"
+    drg_code: "FJ12"
+    drg_name: "心血管系统其他手术，伴冠脉造影"
+    drg_attributes:
+      weight: 2.5
+    mdc_to_adrg_condition: "has_diagnosis:I*"
+    mdc_to_adrg_priority: 1
+
+  # 规则5: 内分泌、营养和代谢疾病 (MDC J)
+  - mdc_code: "J"
+    mdc_name: "内分泌、营养和代谢疾病及功能障碍"
+    mdc_attributes:
+      body_system: "内分泌系统"
+    adrg_code: "JJ1"
+    adrg_name: "代谢性疾病手术"
+    adrg_attributes:
+      surgical: true
+    adrg_to_drg_condition: "has_procedure:86.4"
+    drg_code: "JJ11"
+    drg_name: "代谢性疾病手术"
+    drg_attributes:
+      weight: 1.4
+    mdc_to_adrg_condition: "has_diagnosis:E*"
+    mdc_to_adrg_priority: 1
+
+  - mdc_code: "J"
+    mdc_name: "内分泌、营养和代谢疾病及功能障碍"
+    adrg_code: "JJ2"
+    adrg_name: "糖尿病相关诊断"
+    adrg_attributes:
+      surgical: false
+    adrg_to_drg_condition: "*"
+    drg_code: "JJ21"
+    drg_name: "糖尿病，伴并发症"
+    drg_attributes:
+      weight: 1.0
+    mdc_to_adrg_condition: "has_diagnosis:E10*"
+    mdc_to_adrg_priority: 1
+
+  - mdc_code: "J"
+    mdc_name: "内分泌、营养和代谢疾病及功能障碍"
+    adrg_code: "JJ2"
+    adrg_name: "糖尿病相关诊断"
+    adrg_to_drg_condition: "*"
+    drg_code: "JJ22"
+    drg_name: "糖尿病，不伴并发症"
+    drg_attributes:
+      weight: 0.7
+    mdc_to_adrg_condition: "has_diagnosis:E11*"
+    mdc_to_adrg_priority: 1
+
+  # 规则6: 肌肉骨骼系统疾病 (MDC I)
+  - mdc_code: "I"
+    mdc_name: "肌肉骨骼系统及结缔组织疾病及功能障碍"
+    mdc_attributes:
+      body_system: "肌肉骨骼系统"
+    adrg_code: "IJ1"
+    adrg_name: "骨科手术"
+    adrg_attributes:
+      surgical: true
+    adrg_to_drg_condition: "has_procedure:79.0"
+    drg_code: "IJ11"
+    drg_name: "骨科手术，伴开放复位"
+    drg_attributes:
+      weight: 2.2
+    mdc_to_adrg_condition: "has_diagnosis:M*"
+    mdc_to_adrg_priority: 1
+
+  # 规则7: 肾脏及泌尿道疾病 (MDC L)
+  - mdc_code: "L"
+    mdc_name: "肾脏及泌尿道疾病及功能障碍"
+    mdc_attributes:
+      body_system: "泌尿系统"
+    adrg_code: "LJ1"
+    adrg_name: "泌尿系统手术"
+    adrg_attributes:
+      surgical: true
+    adrg_to_drg_condition: "has_procedure:55.1"
+    drg_code: "LJ11"
+    drg_name: "泌尿系统手术，伴碎石"
+    drg_attributes:
+      weight: 1.6
+    mdc_to_adrg_condition: "has_diagnosis:N*"
+    mdc_to_adrg_priority: 1
+
+  # 规则8: 传染病及寄生虫病 (MDC N)
+  - mdc_code: "N"
+    mdc_name: "传染病及寄生虫病"
+    mdc_attributes:
+      body_system: "感染性疾病"
+    adrg_code: "NJ1"
+    adrg_name: "传染病相关手术"
+    adrg_attributes:
+      surgical: true
+    adrg_to_drg_condition: "has_procedure:99.0"
+    drg_code: "NJ11"
+    drg_name: "传染病相关手术"
+    drg_attributes:
+      weight: 1.3
+    mdc_to_adrg_condition: "has_diagnosis:A*"
+    mdc_to_adrg_priority: 1
+
+  # 规则9: 新生儿疾病 (MDC O)
+  - mdc_code: "O"
+    mdc_name: "新生儿疾病"
+    mdc_attributes:
+      body_system: "新生儿"
+    adrg_code: "OJ1"
+    adrg_name: "新生儿手术"
+    adrg_attributes:
+      surgical: true
+    adrg_to_drg_condition: "age >= 0"
+    drg_code: "OJ11"
+    drg_name: "新生儿手术，围手术期"
+    drg_attributes:
+      weight: 2.8
+    mdc_to_adrg_condition: "has_diagnosis:P*"
+    mdc_to_adrg_priority: 1
+
+  # 规则10: 肿瘤疾病 (MDC M)
+  - mdc_code: "M"
+    mdc_name: "肿瘤疾病"
+    mdc_attributes:
+      body_system: "肿瘤"
+    adrg_code: "MJ1"
+    adrg_name: "肿瘤手术"
+    adrg_attributes:
+      surgical: true
+    adrg_to_drg_condition: "has_procedure:40.1"
+    drg_code: "MJ11"
+    drg_name: "肿瘤手术，伴淋巴结清扫"
+    drg_attributes:
+      weight: 2.6
+    mdc_to_adrg_condition: "has_diagnosis:C*"
+    mdc_to_adrg_priority: 1

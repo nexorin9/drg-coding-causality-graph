@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DRG编码因果图谱 - 风险预测系统</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.8.5/dist/d3.min.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>🏥 DRG编码因果图谱与变更风险预测系统</h1>
+      <p class="subtitle">输入病案首页编码组合，枚举分组路径，识别高杠杆编码，预测DRG变更风险</p>
+    </header>
+
+    <div class="main-layout">
+      <aside class="sidebar">
+        <div class="panel">
+          <h3>📊 科室风险看板</h3>
+          <div class="dept-chart-container">
+            <canvas id="deptChart"></canvas>
+          </div>
+          <div id="deptSummary" class="dept-summary"></div>
+          <div id="deptDrilldown" class="dept-drilldown hidden">
+            <div class="drilldown-header">
+              <h4 id="drilldownDeptName">科室详情</h4>
+              <button id="closeDrilldown" class="btn btn-small btn-secondary">关闭</button>
+            </div>
+            <div id="drilldownContent" class="drilldown-content"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>📈 风险评分趋势</h3>
+          <div class="trend-chart-container">
+            <canvas id="trendChart"></canvas>
+          </div>
+          <p id="trendEmptyHint" class="empty-hint">查询2次以上即可显示趋势</p>
+        </div>
+
+        <div class="panel">
+          <h3>📜 查询历史</h3>
+          <div id="historyList" class="history-list">
+            <p class="empty-hint">暂无查询记录</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>📁 批量上传</h3>
+          <div class="batch-upload">
+            <input type="file" id="batchFile" accept=".json,.csv" class="file-input">
+            <button type="button" id="batchUploadBtn" class="btn btn-primary">上传并批量查询</button>
+            <div id="batchProgressContainer" class="batch-progress hidden">
+              <div class="progress-bar-wrapper">
+                <div id="batchProgressBar" class="progress-bar"></div>
+              </div>
+              <div id="batchProgressText" class="progress-text">0%</div>
+              <div id="batchProgressDetail" class="progress-detail"></div>
+            </div>
+            <div id="batchResultSummary" class="batch-result-summary hidden"></div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="content">
+        <div class="panel query-panel">
+          <h3>🔍 DRG编码变更风险查询</h3>
+          <form id="queryForm" class="query-form">
+            <div class="form-group">
+              <label for="original">原始编码组合</label>
+              <input type="text" id="original" name="original" placeholder="主诊断,其他诊断;手术1,手术2" required>
+              <span class="hint">格式：主诊断[,其他诊断];手术1[,手术2,...]</span>
+            </div>
+            <div class="form-group">
+              <label for="modified">修改后编码组合</label>
+              <input type="text" id="modified" name="modified" placeholder="主诊断,其他诊断;手术1,手术2" required>
+              <span class="hint">同上格式</span>
+            </div>
+            <div class="form-row">
+              <div class="form-group half">
+                <label for="age">年龄</label>
+                <input type="number" id="age" name="age" placeholder="年龄" min="0" max="120">
+              </div>
+              <div class="form-group half">
+                <label for="gender">性别</label>
+                <select id="gender" name="gender">
+                  <option value="">未指定</option>
+                  <option value="M">男</option>
+                  <option value="F">女</option>
+                </select>
+              </div>
+            </div>
+            <div class="button-group">
+              <button type="submit" class="btn btn-primary">查询风险</button>
+              <button type="button" id="clearBtn" class="btn btn-secondary">清空</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="loadingSpinner" class="loading-spinner hidden">
+          <div class="spinner"></div>
+          <p>正在分析编码变更风险...</p>
+        </div>
+
+        <div id="resultPanel" class="panel result-panel hidden">
+          <div class="result-header">
+            <h3>📋 风险分析结果</h3>
+            <div class="result-actions">
+              <button id="copyJsonBtn" class="btn btn-small">复制JSON</button>
+              <button id="exportCsvBtn" class="btn btn-small">导出CSV</button>
+            </div>
+          </div>
+
+          <div class="risk-gauge-container">
+            <div class="gauge-wrapper">
+              <svg viewBox="0 0 200 120" class="gauge-svg">
+                <path class="gauge-bg" d="M 20 100 A 80 80 0 0 1 180 100" />
+                <path id="gaugeFill" class="gauge-fill" d="M 20 100 A 80 80 0 0 1 180 100" />
+              </svg>
+              <div class="gauge-text">
+                <span id="riskScore" class="score-value">-</span>
+                <span class="score-label">风险评分</span>
+              </div>
+            </div>
+            <div id="riskLevel" class="risk-level-badge">-</div>
+          </div>
+
+          <div id="leverageCodesSection" class="result-section hidden">
+            <h4>⚡ 高杠杆编码（变更后导致分组跳变的编码）</h4>
+            <table id="leverageCodesTable" class="data-table">
+              <thead>
+                <tr>
+                  <th>编码</th>
+                  <th>类型</th>
+                  <th>影响说明</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div id="pathChangeSection" class="result-section hidden">
+            <h4>🔄 分组路径变化</h4>
+            <div id="pathChangeContent" class="path-change-content"></div>
+          </div>
+
+          <div id="explanationSection" class="result-section hidden">
+            <h4>📖 解释性文本</h4>
+            <div id="explanationContent" class="explanation-content"></div>
+          </div>
+
+          <div id="causalGraphSection" class="result-section hidden">
+            <h4>🔗 因果图谱可视化</h4>
+            <div id="causalGraphContainer"></div>
+          </div>
+
+          <div id="rawJsonSection" class="result-section hidden">
+            <h4>📄 原始JSON响应</h4>
+            <pre id="rawJsonContent" class="code-block"></pre>
+          </div>
+        </div>
+
+        <div id="errorPanel" class="panel error-panel hidden">
+          <h3>❌ 查询错误</h3>
+          <p id="errorMessage"></p>
+          <button id="retryBtn" class="btn btn-primary">重试</button>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="lib/graph_renderer.js"></script>
+  <script>
+    // 配置
+    const API_BASE = '/api';
+    const API_KEY = 'dev-api-key-change-me';
+
+    // DOM 元素
+    const queryForm = document.getElementById('queryForm');
+    const clearBtn = document.getElementById('clearBtn');
+    const loadingSpinner = document.getElementById('loadingSpinner');
+    const resultPanel = document.getElementById('resultPanel');
+    const errorPanel = document.getElementById('errorPanel');
+    const errorMessage = document.getElementById('errorMessage');
+    const retryBtn = document.getElementById('retryBtn');
+    const copyJsonBtn = document.getElementById('copyJsonBtn');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const historyList = document.getElementById('historyList');
+
+    // 状态
+    let currentResult = null;
+    let deptChart = null;
+    let trendChart = null;
+
+    // API 请求头
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-API-Key': API_KEY
+    };
+
+    // 风险等级配置
+    const RISK_CONFIG = {
+      HIGH: { label: '高风险', color: '#dc3545', bgColor: '#f8d7da' },
+      MEDIUM: { label: '中风险', color: '#fd7e14', bgColor: '#fff3cd' },
+      LOW: { label: '低风险', color: '#28a745', bgColor: '#d4edda' }
+    };
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      loadHistory();
+      initDeptChart();
+      initTrendChart();
+      fetchDeptData();
+      initCloseDrilldown();
+    });
+
+    // 查询表单提交
+    queryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const original = document.getElementById('original').value.trim();
+      const modified = document.getElementById('modified').value.trim();
+      const age = document.getElementById('age').value;
+      const gender = document.getElementById('gender').value;
+
+      if (!original || !modified) {
+        showError('请填写原始编码和修改后编码');
+        return;
+      }
+
+      showLoading();
+      hideResult();
+      hideError();
+
+      try {
+        const response = await fetch(`${API_BASE}/query`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ original, modified, age: age || undefined, gender: gender || undefined })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.details?.message || data.error || '查询失败');
+        }
+
+        currentResult = data;
+        showResult(data);
+        addToHistory({ original, modified, timestamp: new Date().toISOString(), score: data.score });
+      } catch (err) {
+        showError(err.message || '网络错误，请检查服务是否启动');
+      } finally {
+        hideLoading();
+      }
+    });
+
+    // 清空按钮
+    clearBtn.addEventListener('click', () => {
+      queryForm.reset();
+      hideResult();
+      hideError();
+      currentResult = null;
+    });
+
+    // 重试按钮
+    retryBtn.addEventListener('click', () => {
+      hideError();
+      document.getElementById('original').focus();
+    });
+
+    // 复制JSON
+    copyJsonBtn.addEventListener('click', () => {
+      if (currentResult) {
+        navigator.clipboard.writeText(JSON.stringify(currentResult, null, 2));
+        showToast('已复制到剪贴板');
+      }
+    });
+
+    // 导出CSV
+    exportCsvBtn.addEventListener('click', () => {
+      if (!currentResult) return;
+
+      const rows = [
+        ['字段', '值'],
+        ['风险评分', currentResult.score ?? '-'],
+        ['风险等级', currentResult.level ?? '-'],
+        ['解释', currentResult.explanation ?? '-']
+      ];
+
+      if (currentResult.leverage_codes?.length) {
+        rows.push(['高杠杆编码', '']);
+        currentResult.leverage_codes.forEach(code => {
+          rows.push([code.code, code.description || '']);
+        });
+      }
+
+      const csv = rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `drg_risk_${Date.now()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV已下载');
+    });
+
+    // 初始化科室图表
+    function initDeptChart() {
+      const ctx = document.getElementById('deptChart').getContext('2d');
+      deptChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: [],
+          datasets: [
+            { label: '高风险', data: [], backgroundColor: '#dc3545' },
+            { label: '中风险', data: [], backgroundColor: '#fd7e14' },
+            { label: '低风险', data: [], backgroundColor: '#28a745' }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom' },
+            title: { display: false }
+          },
+          scales: {
+            x: { stacked: true, ticks: { maxRotation: 45, minRotation: 45 } },
+            y: { stacked: true, beginAtZero: true }
+          },
+          onClick: handleDeptClick
+        }
+      });
+    }
+
+    // 初始化风险趋势图表
+    function initTrendChart() {
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      trendChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [{
+            label: '风险评分',
+            data: [],
+            borderColor: '#0066cc',
+            backgroundColor: 'rgba(0, 102, 204, 0.1)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 4,
+            pointHoverRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            x: { title: { display: true, text: '查询次数' } },
+            y: { beginAtZero: true, max: 10, title: { display: true, text: '风险评分' } }
+          }
+        }
+      });
+    }
+
+    // 更新趋势图表
+    function updateTrendChart(history) {
+      const scores = history.map(h => h.score).filter(s => s !== undefined);
+      const labels = scores.map((_, i) => `#${i + 1}`);
+      const trendEmptyHint = document.getElementById('trendEmptyHint');
+
+      if (scores.length < 2) {
+        trendEmptyHint.classList.remove('hidden');
+        trendChart.data.labels = [];
+        trendChart.data.datasets[0].data = [];
+      } else {
+        trendEmptyHint.classList.add('hidden');
+        trendChart.data.labels = labels;
+        trendChart.data.datasets[0].data = scores;
+      }
+      trendChart.update();
+    }
+
+    // 处理科室图表点击 - 钻取详情
+    function handleDeptClick(event, elements) {
+      if (!elements.length) return;
+      const deptIndex = elements[0].index;
+      const depts = Object.keys(window.deptData || {});
+      if (!depts[deptIndex]) return;
+      const deptId = depts[deptIndex];
+      showDeptDrilldown(deptId);
+    }
+
+    // 显示科室钻取详情
+    async function showDeptDrilldown(deptId) {
+      const drilldownEl = document.getElementById('deptDrilldown');
+      const contentEl = document.getElementById('drilldownContent');
+      const nameEl = document.getElementById('drilldownDeptName');
+
+      drilldownEl.classList.remove('hidden');
+
+      try {
+        const response = await fetch(`${API_BASE}/depts/${deptId}`, { headers });
+        if (!response.ok) throw new Error('Failed to fetch');
+
+        const data = await response.json();
+        nameEl.textContent = data.dept_name || deptId;
+        contentEl.innerHTML = `
+          <div class="drilldown-stats">
+            <div class="drilldown-stat">
+              <span class="stat-label">平均风险评分</span>
+              <span class="stat-value">${data.average_risk_score}</span>
+            </div>
+            <div class="drilldown-stat">
+              <span class="stat-label">高风险例数</span>
+              <span class="stat-value high">${data.high_risk_count}</span>
+            </div>
+            <div class="drilldown-stat">
+              <span class="stat-label">中风险例数</span>
+              <span class="stat-value medium">${data.medium_risk_count}</span>
+            </div>
+            <div class="drilldown-stat">
+              <span class="stat-label">低风险例数</span>
+              <span class="stat-value low">${data.low_risk_count}</span>
+            </div>
+          </div>
+          <h5>高杠杆编码排行</h5>
+          <table class="data-table">
+            <thead>
+              <tr><th>编码</th><th>出现次数</th><th>风险等级</th></tr>
+            </thead>
+            <tbody>
+              ${(data.top_leverage_codes || []).map(c => `
+                <tr>
+                  <td><code>${c.code}</code></td>
+                  <td>${c.count}</td>
+                  <td><span class="risk-badge ${c.risk_level.toLowerCase()}">${c.risk_level}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (err) {
+        contentEl.innerHTML = '<p class="error-hint">加载失败，请重试</p>';
+      }
+    }
+
+    // 关闭钻取详情
+    function initCloseDrilldown() {
+      document.getElementById('closeDrilldown').addEventListener('click', () => {
+        document.getElementById('deptDrilldown').classList.add('hidden');
+      });
+    }
+
+    // 获取科室数据
+    async function fetchDeptData() {
+      try {
+        const response = await fetch(`${API_BASE}/depts`, { headers });
+        if (!response.ok) return;
+
+        const data = await response.json();
+        window.deptData = data.depts;
+        updateDeptChart(data);
+        updateDeptSummary(data.summary);
+      } catch (err) {
+        console.error('Failed to fetch dept data:', err);
+      }
+    }
+
+    // 更新科室图表
+    function updateDeptChart(data) {
+      const depts = Object.keys(data.depts || {});
+      const sortedDepts = depts.sort((a, b) => {
+        const scoreA = data.depts[a].average_risk_score || 0;
+        const scoreB = data.depts[b].average_risk_score || 0;
+        return scoreB - scoreA;
+      });
+
+      deptChart.data.labels = sortedDepts.map(d => data.depts[d].dept_name);
+      deptChart.data.datasets[0].data = sortedDepts.map(d => data.depts[d].high_risk_count);
+      deptChart.data.datasets[1].data = sortedDepts.map(d => data.depts[d].medium_risk_count);
+      deptChart.data.datasets[2].data = sortedDepts.map(d => data.depts[d].low_risk_count);
+      deptChart.update();
+    }
+
+    // 更新科室汇总
+    function updateDeptSummary(summary) {
+      const el = document.getElementById('deptSummary');
+      el.innerHTML = `
+        <div class="summary-item">
+          <span class="summary-label">科室总数</span>
+          <span class="summary-value">${summary.total_depts}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">高风险病例</span>
+          <span class="summary-value high">${summary.total_high_risk}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">平均风险评分</span>
+          <span class="summary-value">${summary.overall_average_score}</span>
+        </div>
+      `;
+    }
+
+    // 显示结果
+    function showResult(data) {
+      resultPanel.classList.remove('hidden');
+
+      // 风险评分仪表盘
+      const score = data.score ?? 0;
+      document.getElementById('riskScore').textContent = score.toFixed(1);
+      updateGauge(score);
+      updateRiskLevel(data.level || 'UNKNOWN');
+
+      // 高杠杆编码
+      const leverageSection = document.getElementById('leverageCodesSection');
+      const leverageTable = document.getElementById('leverageCodesTable').querySelector('tbody');
+      if (data.leverage_codes?.length) {
+        leverageSection.classList.remove('hidden');
+        leverageTable.innerHTML = data.leverage_codes.map(code => `
+          <tr>
+            <td><code>${code.code || '-'}</code></td>
+            <td>${code.type || '诊断'}</td>
+            <td>${code.description || code.reason || '-'}</td>
+          </tr>
+        `).join('');
+      } else {
+        leverageSection.classList.add('hidden');
+      }
+
+      // 分组路径变化
+      const pathSection = document.getElementById('pathChangeSection');
+      const pathContent = document.getElementById('pathChangeContent');
+      if (data.path_change) {
+        pathSection.classList.remove('hidden');
+        pathContent.innerHTML = formatPathChange(data.path_change);
+      } else {
+        pathSection.classList.add('hidden');
+      }
+
+      // 解释文本
+      const explanationSection = document.getElementById('explanationSection');
+      const explanationContent = document.getElementById('explanationContent');
+      if (data.explanation) {
+        explanationSection.classList.remove('hidden');
+        explanationContent.textContent = data.explanation;
+      } else {
+        explanationSection.classList.add('hidden');
+      }
+
+      // 因果图谱可视化
+      const graphSection = document.getElementById('causalGraphSection');
+      const graphContainer = document.getElementById('causalGraphContainer');
+      if (data.causal_graph_snapshot && window.CausalGraphRenderer) {
+        graphSection.classList.remove('hidden');
+        renderCausalGraph(data);
+      } else {
+        graphSection.classList.add('hidden');
+      }
+
+      // 原始JSON
+      document.getElementById('rawJsonContent').textContent = JSON.stringify(data, null, 2);
+    }
+
+    // 渲染因果图谱
+    let graphRenderer = null;
+
+    function renderCausalGraph(data) {
+      const graphContainer = document.getElementById('causalGraphContainer');
+      if (!graphContainer || !window.CausalGraphRenderer) return;
+
+      // 清除现有内容
+      graphContainer.innerHTML = '';
+
+      // 使用 buildGraphFromResponse 构建图谱数据
+      const graphData = window.buildGraphFromResponse(data);
+
+      if (!graphData.nodes || !graphData.nodes.length) {
+        graphContainer.innerHTML = '<p class="empty-hint">无法构建因果图谱（缺少图谱数据）</p>';
+        return;
+      }
+
+      // 创建渲染器
+      if (graphRenderer) {
+        graphRenderer.destroy();
+      }
+      graphRenderer = new window.CausalGraphRenderer('causalGraphContainer', {
+        width: 700,
+        height: 400
+      });
+
+      // 渲染图谱
+      graphRenderer.render(graphData.nodes, graphData.edges, data.leverage_codes || []);
+    }
+
+    // 更新仪表盘
+    function updateGauge(score) {
+      const gaugeFill = document.getElementById('gaugeFill');
+      const maxScore = 10;
+      const percentage = Math.min(score / maxScore, 1);
+      const arcLength = 160 * percentage;
+      gaugeFill.style.strokeDasharray = `${arcLength} 160`;
+      gaugeFill.style.stroke = score >= 7 ? '#dc3545' : score >= 4 ? '#fd7e14' : '#28a745';
+    }
+
+    // 更新风险等级
+    function updateRiskLevel(level) {
+      const el = document.getElementById('riskLevel');
+      const config = RISK_CONFIG[level] || { label: '未知', color: '#6c757d', bgColor: '#e2e3e5' };
+      el.textContent = config.label;
+      el.style.backgroundColor = config.bgColor;
+      el.style.color = config.color;
+    }
+
+    // 格式化路径变化
+    function formatPathChange(pathChange) {
+      if (typeof pathChange === 'string') return `<pre>${pathChange}</pre>`;
+      return `
+        <div class="path-item">
+          <span class="path-label">原分组:</span>
+          <code>${pathChange.original_drg || '-'}</code>
+        </div>
+        <div class="path-item">
+          <span class="path-label">新分组:</span>
+          <code>${pathChange.new_drg || '-'}</code>
+        </div>
+        ${pathChange.reason ? `<div class="path-reason">变化原因: ${pathChange.reason}</div>` : ''}
+      `;
+    }
+
+    // 显示/隐藏加载
+    function showLoading() { loadingSpinner.classList.remove('hidden'); }
+    function hideLoading() { loadingSpinner.classList.add('hidden'); }
+    function showResult() { resultPanel.classList.remove('hidden'); }
+    function hideResult() { resultPanel.classList.add('hidden'); }
+    function showError(msg) {
+      errorMessage.textContent = msg;
+      errorPanel.classList.remove('hidden');
+    }
+    function hideError() { errorPanel.classList.add('hidden'); }
+
+    // Toast 提示
+    function showToast(msg) {
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.textContent = msg;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 2000);
+    }
+
+    // 历史记录
+    function loadHistory() {
+      try {
+        const history = JSON.parse(localStorage.getItem('drg_query_history') || '[]');
+        renderHistory(history);
+        updateTrendChart(history);
+      } catch {
+        renderHistory([]);
+        updateTrendChart([]);
+      }
+    }
+
+    function addToHistory(entry) {
+      let history = [];
+      try {
+        history = JSON.parse(localStorage.getItem('drg_query_history') || '[]');
+      } catch {}
+      history.unshift(entry);
+      history = history.slice(0, 10);
+      localStorage.setItem('drg_query_history', JSON.stringify(history));
+      renderHistory(history);
+      updateTrendChart(history);
+    }
+
+    function renderHistory(history) {
+      if (!history.length) {
+        historyList.innerHTML = '<p class="empty-hint">暂无查询记录</p>';
+        return;
+      }
+      historyList.innerHTML = history.map((item, idx) => `
+        <div class="history-item" data-index="${idx}">
+          <div class="history-codes">
+            <code>${item.original}</code>
+            <span>→</span>
+            <code>${item.modified}</code>
+          </div>
+          <div class="history-time">${new Date(item.timestamp).toLocaleString()}</div>
+        </div>
+      `).join('');
+
+      historyList.querySelectorAll('.history-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const idx = parseInt(el.dataset.index);
+          const item = history[idx];
+          if (item) {
+            document.getElementById('original').value = item.original;
+            document.getElementById('modified').value = item.modified;
+            queryForm.dispatchEvent(new Event('submit'));
+          }
+        });
+      });
+    }
+
+    // ===== 批量上传 =====
+    const batchFileInput = document.getElementById('batchFile');
+    const batchUploadBtn = document.getElementById('batchUploadBtn');
+    const batchProgressContainer = document.getElementById('batchProgressContainer');
+    const batchProgressBar = document.getElementById('batchProgressBar');
+    const batchProgressText = document.getElementById('batchProgressText');
+    const batchProgressDetail = document.getElementById('batchProgressDetail');
+    const batchResultSummary = document.getElementById('batchResultSummary');
+
+    batchUploadBtn?.addEventListener('click', async () => {
+      const file = batchFileInput?.files?.[0];
+      if (!file) {
+        alert('请先选择文件');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      // 显示进度容器
+      batchProgressContainer?.classList.remove('hidden');
+      batchResultSummary?.classList.add('hidden');
+      updateBatchProgress(0, 0, '正在读取文件...');
+
+      try {
+        const text = await file.text();
+        let items;
+
+        if (file.name.endsWith('.json')) {
+          items = JSON.parse(text);
+          if (!Array.isArray(items)) throw new Error('JSON 必须是数组格式');
+        } else if (file.name.endsWith('.csv')) {
+          items = parseCsvToItems(text);
+        } else {
+          throw new Error('仅支持 .json 和 .csv 文件');
+        }
+
+        if (!items.length) throw new Error('文件中没有数据');
+
+        updateBatchProgress(0, items.length, `提交批量任务 (${items.length} 条)...`);
+
+        // 提交异步批量任务
+        const response = await fetch(`${API_BASE}/batch/async`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ items }),
+        });
+
+        if (!response.ok) {
+          const err = await response.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${response.status}`);
+        }
+
+        const { task_id } = await response.json();
+        updateBatchProgress(0, items.length, `任务已提交: ${task_id.slice(0, 8)}...，轮询进度中...`);
+
+        // 轮询任务状态
+        await pollBatchStatus(task_id, items.length);
+
+      } catch (err) {
+        updateBatchProgress(0, 0, `错误: ${err.message}`);
+      }
+    });
+
+    function parseCsvToItems(csvText) {
+      const lines = csvText.trim().split('\n');
+      if (lines.length < 2) return [];
+      const header = lines[0].split(',').map(h => h.trim().toLowerCase());
+      const origIdx = header.findIndex(h => h.includes('original'));
+      const modIdx = header.findIndex(h => h.includes('modified'));
+
+      if (origIdx === -1 || modIdx === -1) {
+        throw new Error('CSV 必须包含 original_codes 和 modified_codes 列');
+      }
+
+      return lines.slice(1).map((line, i) => {
+        const cols = line.split(',').map(c => c.trim());
+        return {
+          original_codes: cols[origIdx] || '',
+          modified_codes: cols[modIdx] || '',
+          record_id: `IDX${i}`,
+        };
+      }).filter(item => item.original_codes && item.modified_codes);
+    }
+
+    function updateBatchProgress(processed, total, detail) {
+      const pct = total > 0 ? Math.round((processed / total) * 100) : 0;
+      if (batchProgressBar) {
+        batchProgressBar.style.width = `${pct}%`;
+        batchProgressBar.textContent = '';
+      }
+      if (batchProgressText) {
+        batchProgressText.textContent = `${pct}% (${processed}/${total})`;
+      }
+      if (batchProgressDetail) {
+        batchProgressDetail.textContent = detail;
+      }
+    }
+
+    async function pollBatchStatus(taskId, total) {
+      const maxPolls = 300;
+      let polls = 0;
+
+      while (polls < maxPolls) {
+        try {
+          const response = await fetch(`${API_BASE}/batch/status/${taskId}`, { headers });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+          const status = await response.json();
+          updateBatchProgress(status.processed, status.total, `状态: ${status.status}`);
+
+          if (status.status === 'completed') {
+            showBatchResultSummary(status);
+            return;
+          }
+          if (status.status === 'failed') {
+            updateBatchProgress(status.processed, status.total, `失败: ${status.error}`);
+            return;
+          }
+
+          await new Promise(r => setTimeout(r, 1000));
+          polls++;
+        } catch (err) {
+          updateBatchProgress(0, total, `轮询错误: ${err.message}，重试中...`);
+          await new Promise(r => setTimeout(r, 2000));
+          polls++;
+        }
+      }
+      updateBatchProgress(0, total, '轮询超时');
+    }
+
+    function showBatchResultSummary(status) {
+      batchResultSummary?.classList.remove('hidden');
+      const dist = status.risk_distribution || { high: 0, medium: 0, low: 0 };
+      batchResultSummary.innerHTML = `
+        <h4>批量处理完成</h4>
+        <div class="batch-summary-grid">
+          <div class="batch-summary-item">
+            <span class="summary-num high">${dist.high || 0}</span>
+            <span class="summary-label">高风险</span>
+          </div>
+          <div class="batch-summary-item">
+            <span class="summary-num medium">${dist.medium || 0}</span>
+            <span class="summary-label">中风险</span>
+          </div>
+          <div class="batch-summary-item">
+            <span class="summary-num low">${dist.low || 0}</span>
+            <span class="summary-label">低风险</span>
+          </div>
+        </div>
+        ${status.average_score != null ? `<p>平均风险评分: <strong>${status.average_score}</strong></p>` : ''}
+        <button id="downloadBatchCsv" class="btn btn-small">导出结果 CSV</button>
+      `;
+
+      document.getElementById('downloadBatchCsv')?.addEventListener('click', () => {
+        if (!status.results?.length) return;
+        const rows = [['record_id', 'original_codes', 'modified_codes', 'risk_score', 'level', 'error']];
+        status.results.forEach(r => {
+          rows.push([
+            r.record_id || '',
+            r.original_codes || '',
+            r.modified_codes || '',
+            r.risk_score?.score ?? '',
+            r.risk_score?.level ?? '',
+            r.error ?? '',
+          ]);
+        });
+        const csv = rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `batch_result_${Date.now()}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+    }
+  </script>
+</body>
+</html>

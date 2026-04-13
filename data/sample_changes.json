@@ -1,0 +1,277 @@
+[
+  {
+    "change_id": "CHG001",
+    "description": "主要诊断从肺炎(J18.9)变更为心脏病(I25.1)，跨MDC",
+    "risk_level": "HIGH",
+    "original": {
+      "main_diagnosis": "J18.9",
+      "other_diagnoses": [
+        "I10",
+        "E11.9"
+      ],
+      "procedures": []
+    },
+    "modified": {
+      "main_diagnosis": "I25.1",
+      "other_diagnoses": [
+        "I10",
+        "E11.9"
+      ],
+      "procedures": []
+    },
+    "expected_drg_change": "从呼吸系统MDC(E)切换到循环系统MDC(F)",
+    "leverage_codes": [
+      "main_diagnosis:J18.9→I25.1"
+    ]
+  },
+  {
+    "change_id": "CHG002",
+    "description": "主要诊断从糖尿病伴并发症(E11.9)变更为糖尿病不伴并发症相关诊断",
+    "risk_level": "HIGH",
+    "original": {
+      "main_diagnosis": "E11.9",
+      "other_diagnoses": [
+        "I10"
+      ],
+      "procedures": []
+    },
+    "modified": {
+      "main_diagnosis": "E14.9",
+      "other_diagnoses": [
+        "I10"
+      ],
+      "procedures": []
+    },
+    "expected_drg_change": "JJ21→JJ22，权重从1.0降至0.7",
+    "leverage_codes": [
+      "main_diagnosis:E11.9→E14.9"
+    ]
+  },
+  {
+    "change_id": "CHG003",
+    "description": "心血管手术从冠脉支架(36.1)变更为单纯造影(36.0)",
+    "risk_level": "HIGH",
+    "original": {
+      "main_diagnosis": "I25.1",
+      "other_diagnoses": [
+        "I10"
+      ],
+      "procedures": [
+        "36.1"
+      ]
+    },
+    "modified": {
+      "main_diagnosis": "I25.1",
+      "other_diagnoses": [
+        "I10"
+      ],
+      "procedures": [
+        "36.0"
+      ]
+    },
+    "expected_drg_change": "FJ11→FJ12，权重从3.0降至2.5",
+    "leverage_codes": [
+      "procedure:36.1→36.0"
+    ]
+  },
+  {
+    "change_id": "CHG004",
+    "description": "呼吸系统手术增加气管切开(31.1)，触发手术分组规则",
+    "risk_level": "MEDIUM",
+    "original": {
+      "main_diagnosis": "J18.9",
+      "other_diagnoses": [
+        "J44.1"
+      ],
+      "procedures": []
+    },
+    "modified": {
+      "main_diagnosis": "J18.9",
+      "other_diagnoses": [
+        "J44.1"
+      ],
+      "procedures": [
+        "31.1"
+      ]
+    },
+    "expected_drg_change": "可能从EJ1外科组转至EJ1其他手术，权重变化",
+    "leverage_codes": [
+      "procedure:增加31.1"
+    ]
+  },
+  {
+    "change_id": "CHG005",
+    "description": "消化系统病例增加并发症K21.0(胃食管反流)作为其他诊断",
+    "risk_level": "MEDIUM",
+    "original": {
+      "main_diagnosis": "K70.3",
+      "other_diagnoses": [],
+      "procedures": []
+    },
+    "modified": {
+      "main_diagnosis": "K70.3",
+      "other_diagnoses": [
+        "K21.0"
+      ],
+      "procedures": []
+    },
+    "expected_drg_change": "其他诊断可能影响ADRG确定",
+    "leverage_codes": [
+      "other_diagnosis:增加K21.0"
+    ]
+  },
+  {
+    "change_id": "CHG006",
+    "description": "泌尿系统手术从碎石(55.1)变更为其他泌尿手术(55.2)",
+    "risk_level": "MEDIUM",
+    "original": {
+      "main_diagnosis": "N20.0",
+      "other_diagnoses": [
+        "N39.0"
+      ],
+      "procedures": [
+        "55.1"
+      ]
+    },
+    "modified": {
+      "main_diagnosis": "N20.0",
+      "other_diagnoses": [
+        "N39.0"
+      ],
+      "procedures": [
+        "55.2"
+      ]
+    },
+    "expected_drg_change": "可能影响DRG细分组",
+    "leverage_codes": [
+      "procedure:55.1→55.2"
+    ]
+  },
+  {
+    "change_id": "CHG007",
+    "description": "主要诊断从J18.9变更为J18.8（同一亚组）",
+    "risk_level": "LOW",
+    "original": {
+      "main_diagnosis": "J18.9",
+      "other_diagnoses": [],
+      "procedures": []
+    },
+    "modified": {
+      "main_diagnosis": "J18.8",
+      "other_diagnoses": [],
+      "procedures": []
+    },
+    "expected_drg_change": "仍在同一DRG分组，权重不变",
+    "leverage_codes": []
+  },
+  {
+    "change_id": "CHG008",
+    "description": "其他诊断列表顺序调整，不改变诊断集合本身",
+    "risk_level": "LOW",
+    "original": {
+      "main_diagnosis": "I10",
+      "other_diagnoses": [
+        "E11.9",
+        "K29.5",
+        "N39.0"
+      ],
+      "procedures": []
+    },
+    "modified": {
+      "main_diagnosis": "I10",
+      "other_diagnoses": [
+        "K29.5",
+        "E11.9",
+        "N39.0"
+      ],
+      "procedures": []
+    },
+    "expected_drg_change": "DRG分组不变",
+    "leverage_codes": []
+  },
+  {
+    "change_id": "CHG009",
+    "description": "新生儿病例年龄从0岁精确到具体天数(出生后7天 vs 28天内新生儿)",
+    "risk_level": "LOW",
+    "original": {
+      "main_diagnosis": "P59.9",
+      "other_diagnoses": [],
+      "procedures": []
+    },
+    "modified": {
+      "main_diagnosis": "P59.9",
+      "other_diagnoses": [],
+      "procedures": []
+    },
+    "expected_drg_change": "年龄字段变化不影响编码，但可能影响特定DRG规则判断",
+    "leverage_codes": [
+      "age字段"
+    ]
+  },
+  {
+    "change_id": "CHG010",
+    "description": "消化系统病例增加非关键操作(45.4胃肠检查)",
+    "risk_level": "LOW",
+    "original": {
+      "main_diagnosis": "K29.5",
+      "other_diagnoses": [],
+      "procedures": []
+    },
+    "modified": {
+      "main_diagnosis": "K29.5",
+      "other_diagnoses": [],
+      "procedures": [
+        "45.4"
+      ]
+    },
+    "expected_drg_change": "GJ2保守治疗组，可能因检查操作而有轻微权重变化",
+    "leverage_codes": [
+      "procedure:增加45.4"
+    ]
+  },
+  {
+    "change_id": "CHG011",
+    "description": "糖尿病病例主要诊断不变，但增加心血管并发症作为其他诊断",
+    "risk_level": "MEDIUM",
+    "original": {
+      "main_diagnosis": "E11.9",
+      "other_diagnoses": [],
+      "procedures": []
+    },
+    "modified": {
+      "main_diagnosis": "E11.9",
+      "other_diagnoses": [
+        "I25.1",
+        "I10"
+      ],
+      "procedures": []
+    },
+    "expected_drg_change": "JJ21组内可能因并发症增加产生费用差异",
+    "leverage_codes": [
+      "other_diagnosis:增加I25.1,I10"
+    ]
+  },
+  {
+    "change_id": "CHG012",
+    "description": "骨科手术从开放复位(79.0)变更为闭合复位(79.1)，严重影响DRG",
+    "risk_level": "HIGH",
+    "original": {
+      "main_diagnosis": "M84.4",
+      "other_diagnoses": [],
+      "procedures": [
+        "79.0"
+      ]
+    },
+    "modified": {
+      "main_diagnosis": "M84.4",
+      "other_diagnoses": [],
+      "procedures": [
+        "79.1"
+      ]
+    },
+    "expected_drg_change": "IJ11→IJ12，权重从2.2降至1.8",
+    "leverage_codes": [
+      "procedure:79.0→79.1"
+    ]
+  }
+]

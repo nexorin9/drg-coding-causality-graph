@@ -1,0 +1,32 @@
+{
+  "name": "drg-causal-ts-cli",
+  "version": "0.1.0",
+  "description": "DRG编码因果图谱 CLI - TypeScript/Node.js CLI管理工具",
+  "type": "module",
+  "main": "../dist/cli/index.js",
+  "bin": {
+    "drg-causal-ts": "../dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.cli.json",
+    "start": "node ../dist/cli/index.js",
+    "dev": "ts-node src/cli/index.ts",
+    "test": "jest"
+  },
+  "keywords": [
+    "drg",
+    "causal-graph",
+    "medical-coding",
+    "risk-assessment",
+    "cli"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.19.39",
+    "commander": "^11.1.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {}
+}
